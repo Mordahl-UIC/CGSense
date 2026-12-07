@@ -43,12 +43,13 @@ class MainTest {
     assertEquals(0, Main.execute("discover", "--help"));
     assertEquals(0, Main.execute("mine-pairs", "--help"));
     assertEquals(0, Main.execute("version", "--help"));
+    assertEquals(0, Main.execute("callgraph-pair", "--help"));
   }
 
   @Test
   void missingRequiredOptionsAreUsageErrors() {
     assertEquals(2, Main.execute("discover"));
-    assertEquals(2, Main.execute("tester"));
+    assertEquals(2, Main.execute("callgraph-pair"));
   }
 
   @Test
@@ -56,7 +57,7 @@ class MainTest {
     assertEquals(2, Main.execute("discover", "--limit", "1", "--output", "o"));
     assertEquals(2, Main.execute("mine-pairs", "--output", "o"));
     assertEquals(2, Main.execute("mine-pairs", "--repos", "r"));
-    assertEquals(2, Main.execute("tester", "--output", "o", "--pairs", "p"));
+    assertEquals(2, Main.execute("callgraph-pair", "--output", "o", "--pairs", "p"));
   }
 
   @Test
