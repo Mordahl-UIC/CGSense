@@ -4,6 +4,8 @@ output/
 
 .env
 
+.gradle/
+
 
 .classpath
 .project

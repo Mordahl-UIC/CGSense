@@ -34,6 +34,7 @@ public final class VersionCommand implements CliCommand {
 
   @Override
   public int run(CommandLine cl) throws Exception {
+    BuildTool tool = BuildTool.parse(cl.getOptionValue("build-tool"));
     RunOptions run = RunOptions.from(cl);
     Path project = FileUtil.abs(RunOptions.path(cl, "project-dir"));
     ProjectSources sources = ProjectSources.scan(project);
@@ -41,7 +42,7 @@ public final class VersionCommand implements CliCommand {
     if (includes.isEmpty()) {
       throw new UsageException("could not detect project packages; pass --include");
     }
-    Commit commit = new Commit(cl.getOptionValue("commit"), buildTool(cl));
+    Commit commit = new Commit(cl.getOptionValue("commit"), tool);
     try (Checkout checkout = Checkout.local(commit, project)) {
       VersionRunner.run(
           cl.getOptionValue("label", "version"),
@@ -53,13 +54,5 @@ public final class VersionCommand implements CliCommand {
           sources);
     }
     return 0;
-  }
-
-  private static BuildTool buildTool(CommandLine cl) {
-    try {
-      return BuildTool.parse(cl.getOptionValue("build-tool"));
-    } catch (IllegalArgumentException e) {
-      throw new UsageException(e.getMessage());
-    }
   }
 }
