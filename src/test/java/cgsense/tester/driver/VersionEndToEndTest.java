@@ -24,7 +24,6 @@ final class VersionEndToEndTest {
 
   @Test
   void generatesAndDiffsVersionCallGraphs(@TempDir Path tempDir) throws Exception {
-
     Path fixture = Paths.get("src/test/fixture/version-pair").toAbsolutePath().normalize();
 
     Path agentJar = TestRunOptions.defaultAgentJar();
@@ -152,8 +151,40 @@ final class VersionEndToEndTest {
             "demo.Calculator#beforeCalculation()I"));
   }
 
-  private static boolean containsEdge(JsonNode edges, String caller, String callee) {
+  /** Without --include or --commit, the packages come from the sources and no commit is set. */
+  @Test
+  void detectsIncludesWhenNoneAreGiven(@TempDir Path tempDir) throws Exception {
+    // A copy, so the build's target/ is not left in the fixture.
+    Path project = tempDir.resolve("project");
+    FileUtil.copyTree(Paths.get("src/test/fixture/version-pair/before"), project);
+    Path out = tempDir.resolve("out");
 
+    int exit =
+        Main.execute(
+            "version",
+            "--project-dir",
+            project.toString(),
+            "--out",
+            out.toString(),
+            "--repeats",
+            "1",
+            "--java-home",
+            System.getProperty("java.home"),
+            "--build-tool",
+            "maven",
+            "--agent-jar",
+            TestRunOptions.defaultAgentJar().toString());
+
+    assertEquals(0, exit);
+    JsonNode graph = Json.MAPPER.readTree(out.resolve("callgraph.json").toFile());
+    assertEquals("version", graph.path("version_label").asText());
+    assertTrue(graph.path("commit").isNull(), graph.path("commit").toString());
+    assertEquals("demo/", graph.path("include_prefixes").path(0).asText());
+    assertEquals(1, graph.path("stats").path("tests").asInt());
+    assertTrue(graph.path("stats").path("nodes").asInt() > 0, graph.path("stats").toString());
+  }
+
+  private static boolean containsEdge(JsonNode edges, String caller, String callee) {
     for (JsonNode edge : edges) {
       if (caller.equals(edge.path("caller").asText())
           && callee.equals(edge.path("callee").asText())) {
