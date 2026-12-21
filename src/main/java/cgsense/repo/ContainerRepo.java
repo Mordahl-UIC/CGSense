@@ -8,6 +8,7 @@ import cgsense.exec.Container;
 import cgsense.exec.Containers;
 import cgsense.model.BuildTool;
 import cgsense.model.Commit;
+import cgsense.staticanalysis.StaticBuildExport;
 import cgsense.tester.driver.FileUtil;
 import cgsense.tester.driver.RunResult;
 import cgsense.tester.driver.TestRunOptions;
@@ -218,6 +219,14 @@ public final class ContainerRepo implements Repo {
       box.copyOut(dir, host);
       this.host = FileUtil.abs(host);
       return this.host;
+    }
+
+    @Override
+    public void exportStaticInput(Path host) throws IOException {
+      if (jdk == null) {
+        throw new IOException("Build the checkout before exporting static inputs: " + commit.sha());
+      }
+      StaticBuildExport.copyFrom(box, dir, commit.buildTool(), jdk, host);
     }
 
     @Override

@@ -1,0 +1,19 @@
+gradle.projectsEvaluated {
+    def root = gradle.rootProject
+    def mains = root.allprojects.collect { project ->
+        def main = project.extensions.findByName('sourceSets')?.findByName('main')
+        main == null ? null : [project, main]
+    }.findAll { it != null }
+    root.tasks.create('cgsenseWriteStaticClasspath') {
+        mains.each { project, main -> dependsOn project.tasks.getByName(main.classesTaskName) }
+        doLast {
+            def destination = new File(root.property('cgsenseStaticExport').toString())
+            new File(destination, 'class-dirs').text = mains.collectMany { project, main ->
+                main.output.classesDirs.files.collect { it.absolutePath }
+            }.unique().join('\n') + '\n'
+            new File(destination, 'classpath').text = mains.collectMany { project, main ->
+                main.runtimeClasspath.files.findAll { it.exists() }.collect { it.absolutePath }
+            }.unique().join('\n') + '\n'
+        }
+    }
+}

@@ -242,3 +242,56 @@ An aggregate edge is stable when `runs_seen` equals the number of requested runs
   ]
 }
 ```
+
+## Build static graphs with Fathom Soot
+
+For Java 8, build the Fathom image from its `static_interface/soot` directory with
+`docker build -t fathom-soot .`. If you already built the Fathom image under a different tag,
+tag it as `fathom-soot` or pass its name with `--soot-runner 8=image-name`. For newer Java versions,
+the CGSense runner template builds a pinned revision of Fathom's `SootInterface` with classic Soot
+4.7.1. The runner uses `jrt:/` for JDK libraries in classpath analyses.
+
+```bash
+git clone --branch dev git@github.com:UTD-FAST-Lab/SootInterface.git /path/to/SootInterface
+bash static-analysis/soot/build-runners.sh /path/to/SootInterface 11 17 21 25 26
+```
+
+CGSense looks up the pair's JDK in its bundled runner catalog and checks the actual JDK inside the
+container. The build script uses the image names in the catalog. You can override a catalog entry
+with `--soot-runner 17=image-name`. Compatible custom images provide `/SootInterface/run_soot.py`
+with the Fathom arguments and JSON format. The current exporter supplies a classpath, so named-module
+analysis needs a separate module-path integration. CGSense rejects preview bytecode.
+On Java 25 and 26 the runner models two internal method-handle classes as placeholders when the
+JDK generates them at runtime. Soot still requires the application dependencies on its classpath.
+
+For the pipeline, add `--static-main-class com.example.Main` to `callgraph-pair`. The static stage
+runs after building an accepted pair and before the instrumented tests. It exports application
+classes and the resolved runtime classpath from the live checkouts. The chosen main class must be
+in both revisions. For a library, provide a main harness in both inputs. Maven export uses the
+standard `target/classes` layout. The integrated stage uses the JDK recorded for the pair. Static results
+are saved under `static/` in the pair output directory.
+
+To run the Java 8 demo separately from mining and dynamic analysis, run these commands from the
+CGSense root:
+
+```bash
+mvn -B package
+bash static-analysis/demo/prepare.sh
+java -jar target/cgsense-0.1.0-SNAPSHOT-jar-with-dependencies.jar static-callgraph-pair \
+  --before target/static-analysis-demo/before \
+  --after target/static-analysis-demo/after \
+  --target-java 8 --static-main-class demo.Main \
+  --output target/static-analysis-demo/results
+```
+
+The demo's after revision adds `demo.Main#checkout()V → demo.Main#ship()V`. The command writes
+`before/soot.raw.json`, `after/soot.raw.json`, one normalized `static-callgraph.json` per revision,
+and `analysis.json` with the run status. To supply another prebuilt pair, put `app.jar` at the root
+of each input directory and any runtime dependency JARs under `dependencies/`. Run the standalone unit
+tests without Docker with `mvn -Dtest=FathomSootAnalyzerTest,StaticInputTest,StaticAnalysisOptionsTest test`.
+
+To verify the default runner for a version, use `bash static-analysis/soot/verify-runner.sh 17`
+after packaging CGSense. Pass an image as the optional second argument to verify an override.
+The script uses Docker and `jq`. It compiles the demo and its dependency with the selected JDK,
+checks that both graphs resolve the dependency and JDK calls, and checks that `checkout → ship`
+appears only in the after graph.
