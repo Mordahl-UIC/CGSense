@@ -12,6 +12,15 @@ import org.junit.jupiter.api.Test;
 
 class StaticAnalysisOptionsTest {
   @Test
+  void enablesIndependentTestEntryPoints() throws ParseException {
+    assertEquals(
+        StaticAnalysisOptions.TEST_ENTRY_POINTS, parse("--static-test-entrypoints").mainClass());
+    assertThrows(
+        UsageException.class,
+        () -> parse("--static-test-entrypoints", "--static-main-class", "demo.Main"));
+  }
+
+  @Test
   void loadsVerifiedImagesWithoutRunnerFlags() throws ParseException {
     var options = parse("--static-main-class", "demo.Main");
     assertEquals(

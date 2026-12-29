@@ -11,11 +11,18 @@ import org.apache.commons.cli.Options;
 
 /** Entry point and configured Fathom runner images, keyed by analysis JDK. */
 public record StaticAnalysisOptions(String mainClass, Map<Integer, String> images, int timeout) {
+  public static final String TEST_ENTRY_POINTS = "@test-entrypoints";
   private static final Map<Integer, String> DEFAULT_IMAGES = readRunnerCatalog();
 
   public static Options addTo(Options options) {
     return options
         .addOption(RunOptions.value("static-main-class", "class", "entry point for static graphs"))
+        .addOption(
+            new org.apache.commons.cli.Option(
+                null,
+                "static-test-entrypoints",
+                false,
+                "analyze from shared compiled test methods and fixtures"))
         .addOption(
             RunOptions.value("soot-runner", "java=image", "verified runner image (repeatable)"))
         .addOption(
@@ -25,9 +32,16 @@ public record StaticAnalysisOptions(String mainClass, Map<Integer, String> image
 
   public static StaticAnalysisOptions from(CommandLine command) {
     String main = command.getOptionValue("static-main-class");
+    if (command.hasOption("static-test-entrypoints")) {
+      if (main != null) {
+        throw new UsageException("Choose either --static-main-class or --static-test-entrypoints.");
+      }
+      main = TEST_ENTRY_POINTS;
+    }
     if (main == null) {
       if (command.hasOption("soot-runner") || command.hasOption("soot-timeout")) {
-        throw new UsageException("Soot options require --static-main-class.");
+        throw new UsageException(
+            "Soot options require --static-main-class or --static-test-entrypoints.");
       }
       return null;
     }

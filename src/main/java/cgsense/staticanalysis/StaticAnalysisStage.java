@@ -72,8 +72,11 @@ public final class StaticAnalysisStage {
       for (String side : List.of("before", "after")) {
         Files.deleteIfExists(output.resolve(side).resolve("soot.raw.json"));
         Files.deleteIfExists(output.resolve(side).resolve("static-callgraph.json"));
+        Files.deleteIfExists(output.resolve(side).resolve("entrypoints.json"));
+        Files.deleteIfExists(output.resolve(side).resolve("supplemental-dependencies.json"));
       }
       Files.deleteIfExists(output.resolve("soot.log"));
+      Files.deleteIfExists(output.resolve("diff.json"));
       writeStatus(output, jdk, "running", "");
       if (image == null) {
         throw new UnsupportedInput("No configured Fathom Soot runner for Java " + jdk);
@@ -110,6 +113,6 @@ public final class StaticAnalysisStage {
             "main_class",
             options.mainClass(),
             "config",
-            "cfa0"));
+            StaticAnalysisOptions.TEST_ENTRY_POINTS.equals(options.mainClass()) ? "cha" : "cfa0"));
   }
 }

@@ -19,7 +19,19 @@ final class StaticInput {
     }
     List<Path> classpath = new ArrayList<>();
     classpath.add(app);
-    Path dependencies = directory.resolve("dependencies");
+    boolean testRoots = StaticAnalysisOptions.TEST_ENTRY_POINTS.equals(mainClass);
+    Path testDependencies = directory.resolve("test-dependencies");
+    if (testRoots) {
+      Path tests = directory.resolve("tests.jar");
+      if (!Files.isRegularFile(tests)) {
+        throw new IOException("Missing compiled tests JAR: " + tests);
+      }
+      classpath.add(tests);
+    }
+    Path dependencies =
+        testRoots && Files.isDirectory(testDependencies)
+            ? testDependencies
+            : directory.resolve("dependencies");
     if (Files.isDirectory(dependencies)) {
       try (var files = Files.list(dependencies)) {
         files
@@ -31,7 +43,7 @@ final class StaticInput {
     try (var jar =
         new JarFile(
             app.toFile(), false, ZipFile.OPEN_READ, Runtime.Version.parse("" + javaVersion))) {
-      if (jar.getJarEntry(mainClass.replace('.', '/') + ".class") == null) {
+      if (!testRoots && jar.getJarEntry(mainClass.replace('.', '/') + ".class") == null) {
         throw new IOException("Entry-point class " + mainClass + " is missing from " + app);
       }
     }
@@ -40,7 +52,7 @@ final class StaticInput {
     }
   }
 
-  private static void checkClasses(Path path, int javaVersion) throws IOException {
+  static void checkClasses(Path path, int javaVersion) throws IOException {
     try (var jar =
         new JarFile(
             path.toFile(), false, ZipFile.OPEN_READ, Runtime.Version.parse("" + javaVersion))) {

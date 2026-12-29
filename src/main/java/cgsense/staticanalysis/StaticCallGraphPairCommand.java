@@ -29,7 +29,7 @@ public final class StaticCallGraphPairCommand implements CliCommand {
   public int run(CommandLine command) {
     var options = StaticAnalysisOptions.from(command);
     if (options == null) {
-      throw new UsageException("--static-main-class is required.");
+      throw new UsageException("--static-main-class or --static-test-entrypoints is required.");
     }
     int jdk = RunOptions.intValue(command, "target-java", 0);
     if (jdk < 8) {
