@@ -273,7 +273,10 @@ public class CommitMiner {
     int javaLines = 0;
 
     for (DiffEntry entry : diff.scan(parent, child)) {
-      String p = entry.getNewPath();
+      // A deleted entry has /dev/null as its new path. Use the old path so deleted production,
+      // test, and build files are classified by their actual location.
+      String p =
+          DiffEntry.DEV_NULL.equals(entry.getNewPath()) ? entry.getOldPath() : entry.getNewPath();
       if (isTest(p)) return reject(child, "touches test file " + p);
       if (isBuildFile(p)) return reject(child, "touches build file " + p);
 

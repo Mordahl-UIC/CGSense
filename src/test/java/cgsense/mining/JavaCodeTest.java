@@ -25,6 +25,22 @@ class JavaCodeTest {
   }
 
   @Test
+  void ignoresCommentRemoval() {
+    assertTrue(
+        JavaCode.sameCode(
+            "// header\nclass A { /* explanation */ int f() { return 1; } }",
+            "class A { int f() { return 1; } }"));
+  }
+
+  @Test
+  void detectsCodeChangeAlongsideCommentChanges() {
+    assertFalse(
+        JavaCode.sameCode(
+            "// old comment\nclass A { int f() { return 1; } }",
+            "// new comment\nclass A { int f() { return 2; } }"));
+  }
+
+  @Test
   void keepsStringAndCharLiteralContents() {
     assertEquals("s=\"// not a comment\";", JavaCode.strip("s = \"// not a comment\";"));
     assertEquals("s=\"/* nor this */\";", JavaCode.strip("s = \"/* nor this */\";"));
