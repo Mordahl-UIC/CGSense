@@ -19,6 +19,11 @@ public interface Checkout extends AutoCloseable {
   /** Copies to host on this machine */
   Path copyTo(Path host) throws IOException;
 
+  /** Exports compiled application classes and resolved runtime dependencies. */
+  default void exportStaticInput(Path host) throws IOException {
+    throw new IOException("This checkout does not support exporting compiled static inputs.");
+  }
+
   /** The checkout on this machine; what the driver scans. */
   Path dir();
 

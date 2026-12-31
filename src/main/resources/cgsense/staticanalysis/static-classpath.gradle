@@ -1,0 +1,33 @@
+gradle.projectsEvaluated {
+    def root = gradle.rootProject
+    def mains = root.allprojects.collect { project ->
+        def main = project.extensions.findByName('sourceSets')?.findByName('main')
+        main == null ? null : [project, main]
+    }.findAll { it != null }
+    root.tasks.create('cgsenseWriteStaticClasspath') {
+        mains.each { project, main -> dependsOn project.tasks.getByName(main.classesTaskName) }
+        def tests = mains.collect { project, main ->
+            def test = project.extensions.findByName('sourceSets')?.findByName('test')
+            test == null ? null : [project, test]
+        }.findAll { it != null }
+        tests.each { project, test -> dependsOn project.tasks.getByName(test.classesTaskName) }
+        doLast {
+            def destination = new File(root.property('cgsenseStaticExport').toString())
+            new File(destination, 'test-dirs').text = tests.collectMany { project, test ->
+                test.output.classesDirs.files.collect { it.absolutePath }
+            }.unique().join('\n') + '\n'
+            new File(destination, 'class-dirs').text = mains.collectMany { project, main ->
+                main.output.classesDirs.files.collect { it.absolutePath }
+            }.unique().join('\n') + '\n'
+            new File(destination, 'classpath').text = mains.collectMany { project, main ->
+                main.runtimeClasspath.files.findAll { it.exists() }.collect { it.absolutePath }
+            }.unique().join('\n') + '\n'
+            new File(destination, 'test-classpath').text = mains.collectMany { project, main ->
+                def test = project.extensions.findByName('sourceSets')?.findByName('test')
+                def classpath = test == null ? [main.runtimeClasspath, main.compileClasspath] :
+                    [test.runtimeClasspath, test.compileClasspath, main.compileClasspath]
+                classpath.collectMany { it.files.findAll { file -> file.exists() }.collect { file -> file.absolutePath } }
+            }.unique().join('\n') + '\n'
+        }
+    }
+}

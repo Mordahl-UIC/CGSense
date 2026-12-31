@@ -5,6 +5,7 @@ import cgsense.app.cmd.CliCommand;
 import cgsense.app.cmd.CommitMinerCommand;
 import cgsense.app.cmd.DiscoverCommand;
 import cgsense.app.cmd.VersionCommand;
+import cgsense.staticanalysis.StaticCallGraphPairCommand;
 import cgsense.tester.driver.UsageException;
 import java.io.IOException;
 import java.io.PrintStream;
@@ -28,6 +29,7 @@ public class Main {
     reigster(new CommitMinerCommand());
     reigster(new VersionCommand());
     reigster(new CallGraphPairCommand());
+    reigster(new StaticCallGraphPairCommand());
   }
 
   private static void reigster(CliCommand c) {

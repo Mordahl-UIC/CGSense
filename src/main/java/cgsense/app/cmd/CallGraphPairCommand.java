@@ -8,6 +8,8 @@ import cgsense.model.CommitPair;
 import cgsense.repo.Checkout;
 import cgsense.repo.ContainerRepo;
 import cgsense.repo.Repo;
+import cgsense.staticanalysis.StaticAnalysisOptions;
+import cgsense.staticanalysis.StaticAnalysisStage;
 import cgsense.tester.driver.FileUtil;
 import cgsense.tester.driver.PairCallGraphRunner;
 import cgsense.tester.driver.RunOptions;
@@ -46,20 +48,28 @@ public final class CallGraphPairCommand implements CliCommand {
 
   @Override
   public Options options() {
-    return RunOptions.addTo(
-        new Options()
-            .addOption(
-                Option.builder()
-                    .longOpt("output")
-                    .hasArg()
-                    .required()
-                    .desc("directory for the call graphs and diffs")
-                    .get()));
+    return StaticAnalysisOptions.addTo(
+        RunOptions.addTo(
+            new Options()
+                .addOption(
+                    Option.builder()
+                        .longOpt("output")
+                        .hasArg()
+                        .required()
+                        .desc("directory for the call graphs and diffs")
+                        .get())));
   }
 
   @Override
   public int run(CommandLine cl) throws Exception {
     Path outputDir = FileUtil.abs(Path.of(cl.getOptionValue("output")));
+    var staticOptions =
+        StaticAnalysisOptions.from(
+            cl); // contains the configuration needed for static analysis, if any
+    var staticStage =
+        staticOptions == null
+            ? null
+            : new StaticAnalysisStage(staticOptions); // creates static analysis stage object
     if (!Files.isRegularFile(data.pairs())) {
       System.err.println("No " + data.pairs() + "; run mine-pairs first.");
       return 1;
@@ -89,8 +99,12 @@ public final class CallGraphPairCommand implements CliCommand {
       try (Container box = ContainerRepo.withTools(setup, agentJar).start()) {
         Repo repo = new ContainerRepo(box);
         for (CommitPair pair : entry.getValue()) {
+          Path pairOut = outputDir.resolve(DataDir.slug(pair.fullName())).resolve(pair.ID());
           try {
-            runPair(repo, pair, outputDir, runOptions);
+            var staticOutcome = runPair(repo, pair, pairOut, runOptions, staticStage);
+            if (staticOutcome == StaticAnalysisStage.Outcome.FAILED) {
+              failed++;
+            }
           } catch (Exception e) {
             failed++;
             System.err.printf("[dyncg] pair %s failed: %s%n", pair.ID(), e.getMessage());
@@ -101,15 +115,26 @@ public final class CallGraphPairCommand implements CliCommand {
     return failed == 0 ? 0 : 1;
   }
 
-  private static void runPair(Repo repo, CommitPair pair, Path outputDir, RunOptions run)
+  /** Runs the static analysis on the pair and generates the call graph. */
+  private static StaticAnalysisStage.Outcome runPair(
+      Repo repo, CommitPair pair, Path pairOut, RunOptions run, StaticAnalysisStage staticStage)
       throws Exception {
-    Path pairOut = outputDir.resolve(DataDir.slug(pair.fullName())).resolve(pair.ID());
     Path sources = Files.createTempDirectory("cgsense-sources");
     try (Checkout before = repo.checkout(pair.parent());
         Checkout after = repo.checkout(pair.child())) {
       prepare(before, pair.parentSha(), pair.javaVersion(), sources.resolve("before"));
       prepare(after, pair.childSha(), pair.javaVersion(), sources.resolve("after"));
+      var staticOutcome =
+          staticStage == null
+              ? null
+              : staticStage.run(
+                  before,
+                  after,
+                  sources.resolve("static"),
+                  pairOut.resolve("static"),
+                  pair.javaVersion());
       PairCallGraphRunner.run(pair, before, after, pairOut, run);
+      return staticOutcome;
     } finally {
       FileUtil.deleteRecursively(sources);
     }
