@@ -269,6 +269,12 @@ public final class TestRunner {
         stream.forEach(files::add);
       }
     }
+    Path incomplete = dumpsDir.resolve("incomplete");
+    if (Files.isDirectory(incomplete)) {
+      try (DirectoryStream<Path> stream = Files.newDirectoryStream(incomplete, "dyncg-*.json")) {
+        stream.forEach(files::add);
+      }
+    }
     Collections.sort(files);
     return files;
   }

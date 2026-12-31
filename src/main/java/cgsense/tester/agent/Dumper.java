@@ -35,6 +35,10 @@ final class Dumper {
   private static final Object LOCK = new Object();
   private static AgentConfig config;
   private static File target;
+  private static File incompleteTarget;
+  private static int activeSuites;
+  private static boolean suiteObserved;
+  private static boolean suiteCompleted;
   private static String pid;
   private static long startMillis;
 
@@ -50,6 +54,7 @@ final class Dumper {
     // other.
     String baseName = "dyncg-" + pid + "-" + startMillis;
     target = new File(config.outDir, baseName + ".json");
+    incompleteTarget = new File(new File(config.outDir, "incomplete"), baseName + ".json");
 
     /*
      * A shutdown hook is a thread the JVM runs just before it exits. It runs when
@@ -61,7 +66,9 @@ final class Dumper {
             new Runnable() {
               @Override
               public void run() {
-                write(true);
+                synchronized (LOCK) {
+                  write(!suiteObserved || (activeSuites == 0 && suiteCompleted));
+                }
               }
             },
             "dyncg-shutdown-dump");
@@ -100,6 +107,29 @@ final class Dumper {
     }
   }
 
+  static void suiteStarted() {
+    synchronized (LOCK) {
+      suiteObserved = true;
+      suiteCompleted = false;
+      activeSuites++;
+      try {
+        Files.deleteIfExists(target.toPath());
+      } catch (IOException e) {
+        System.err.println("[dyncg] cannot invalidate suite checkpoint: " + e);
+      }
+      write(false);
+    }
+  }
+
+  static void suiteFinished() {
+    synchronized (LOCK) {
+      if (activeSuites > 0 && --activeSuites == 0) {
+        suiteCompleted = true;
+        write(true);
+      }
+    }
+  }
+
   static void write(boolean complete) {
     synchronized (LOCK) { // This makes sure only one write happens at a time. Without it, the
       // periodic
@@ -111,21 +141,21 @@ final class Dumper {
         // counts, failure counts) into plain arrays.
         // Writing then works on a frozen copy, while the tests keep
         // running and changing the live data.
-        if (snap.methods.length <= 1 && snap.transformFailureCount == 0) {
+        if (!suiteObserved && snap.methods.length <= 1 && snap.transformFailureCount == 0) {
           return; // no project class was loaded in this JVM
         }
         // Project classes that all failed to transform still produce a dump, so the
         // failures are reported.
-        if (!config.outDir.isDirectory()
-            && !config.outDir.mkdirs()
-            && !config.outDir.isDirectory()) {
-          System.err.println("[dyncg] cannot create " + config.outDir);
+        File destination = complete ? target : incompleteTarget;
+        File directory = destination.getParentFile();
+        if (!directory.isDirectory() && !directory.mkdirs() && !directory.isDirectory()) {
+          System.err.println("[dyncg] cannot create " + directory);
           return;
         }
         // The JSON is first written to dyncg-....json.tmp, through a 64 KB buffer (1 <<
         // 16 = 65536) for speed. Then the temp file is renamed over the real file in
         // one atomic step: it either fully happens or doesn't happen at all.
-        File tmp = new File(target.getPath() + ".tmp");
+        File tmp = new File(destination.getPath() + ".tmp");
         Writer out =
             new BufferedWriter(
                 new OutputStreamWriter(new FileOutputStream(tmp), StandardCharsets.UTF_8), 1 << 16);
@@ -136,7 +166,7 @@ final class Dumper {
         }
         Files.move(
             tmp.toPath(),
-            target.toPath(),
+            destination.toPath(),
             StandardCopyOption.REPLACE_EXISTING,
             StandardCopyOption.ATOMIC_MOVE);
       } catch (Throwable t) {
@@ -149,6 +179,7 @@ final class Dumper {
       throws IOException {
     out.write("{\"format\":\"dyncg-dump\",\"version\":1");
     out.write(",\"complete\":" + complete);
+    out.write(",\"suite_completed\":" + suiteCompleted);
     out.write(",\"pid\":");
     string(out, pid);
     out.write(",\"command\":");

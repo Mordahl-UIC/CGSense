@@ -142,7 +142,11 @@ An edge is:
 - **removed** when it exists in the before graph but not the after graph;
 - **unchanged** when it exists in both graphs.
 
-The current diff is structural. It does not report invocation-count changes or context-specific changes when an aggregate edge exists in both graphs.
+The aggregate diff is structural. It compares the union of all runtime edges across contexts.
+The additional `test_context_diff` section compares edges separately for each test context by
+context name, caller signature, and callee signature, so an edge can disappear from one test while
+remaining present in the aggregate graph. Both comparisons use edge presence across the recorded
+runs. Invocation-count changes alone do not produce added or removed edges.
 
 ## Build-tool behavior
 
@@ -239,9 +243,63 @@ An aggregate edge is stable when `runs_seen` equals the number of requested runs
       "caller": "demo.Calculator#calculate()I",
       "callee": "demo.Calculator#beforeCalculation()I"
     }
-  ]
+  ],
+  "test_context_diff": {
+    "available": true,
+    "stats": {
+      "before_contexts": 2,
+      "after_contexts": 2,
+      "added_contexts": 0,
+      "removed_contexts": 0,
+      "shared_contexts": 2,
+      "changed_shared_contexts": 1,
+      "unchanged_shared_contexts": 1,
+      "before_edges": 8,
+      "after_edges": 7,
+      "added_edges": 0,
+      "removed_edges": 1,
+      "unchanged_edges": 7
+    },
+    "contexts": [
+      {
+        "context": "demo.CalculatorTest#emptyInput",
+        "context_status": "shared",
+        "before_status": "passed",
+        "after_status": "passed",
+        "stats": {
+          "before_edges": 4,
+          "after_edges": 3,
+          "added_edges": 0,
+          "removed_edges": 1,
+          "unchanged_edges": 3
+        },
+        "added_edges": [],
+        "removed_edges": [
+          {
+            "caller": "demo.Calculator#calculate()I",
+            "callee": "demo.Calculator#normalize()I",
+            "runs_seen": 2,
+            "counts_per_run": [1, 1],
+            "stable": true
+          }
+        ]
+      }
+    ]
+  }
 }
 ```
+
+The top-level aggregate fields and schema version 1 are unchanged.
+The nested `test_context_diff.stats` counts test-specific edge
+occurrences, so the same caller/callee pair can count once per test. The `contexts` list contains
+shared tests with edge changes and tests present in only one revision (`added` or `removed`), even
+when they have no recorded edges. Unchanged shared tests are counted in the summary. A missing
+test status is represented by `null`; test statuses are copied from the input graphs. Test contexts
+with incomplete or unstable execution should be interpreted using those statuses and the edge
+observations. If a changed edge has run counts, they describe the revision where it was observed,
+and `stable` indicates that it appeared in every recorded run. Fixtures and unattributed edges
+remain included in the aggregate diff; they are excluded from the test-context diff. When a legacy
+graph lacks context data, `test_context_diff.available` is `false` and a reason is reported.
 
 ## Build static graphs with Fathom Soot
 

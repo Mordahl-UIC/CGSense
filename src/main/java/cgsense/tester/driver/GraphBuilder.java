@@ -148,6 +148,8 @@ public final class GraphBuilder {
         new ArrayList<>(); // list of [class, error] for each class that failed to be instrumented
     // by the agent
     long transformFailureCount; // the number of classes that failed to be instrumented by the agent
+    int incompleteDumps;
+    int completeDumps;
     long overflowedEdges; // the number of edges that were dropped because the agent's internal
     // buffer was full and could not record all method calls
   }
@@ -177,6 +179,7 @@ public final class GraphBuilder {
         info.put("used", false);
         info.put("reason", "unreadable: " + error.getMessage());
         graph.dumps.add(info);
+        graph.incompleteDumps++;
       }
     }
 
@@ -185,13 +188,34 @@ public final class GraphBuilder {
     // test JVM is the one that actually runs the tests and produces the relevant call graph data.
     boolean hasTestJvm =
         loaded.stream().anyMatch(d -> jvmRole(nullToEmpty(d.command)).equals("test-jvm"));
+    Set<String> completeFiles = new HashSet<>();
+    for (int i = 0; i < loaded.size(); i++) {
+      if (Boolean.TRUE.equals(loaded.get(i).complete)) {
+        completeFiles.add(loadedPaths.get(i).getFileName().toString());
+      }
+    }
     for (int i = 0; i < loaded.size(); i++) {
       AgentDump dump = loaded.get(i);
       String role = jvmRole(nullToEmpty(dump.command));
       boolean buildJvm = role.equals("maven") || role.equals("gradle");
-      boolean used = !buildJvm || !hasTestJvm;
+      boolean relevant = !buildJvm || !hasTestJvm;
+      boolean complete = Boolean.TRUE.equals(dump.complete);
+      boolean superseded =
+          !complete && completeFiles.contains(loadedPaths.get(i).getFileName().toString());
+      boolean used = relevant && complete;
+      if (relevant && !complete && !superseded) {
+        graph.incompleteDumps++;
+      }
+      if (used) {
+        graph.completeDumps++;
+      }
       Map<String, Object> info = new LinkedHashMap<>();
-      info.put("file", loadedPaths.get(i).getFileName().toString());
+      info.put("file", loadedPaths.get(i).toString());
+      if (!used) {
+        info.put(
+            "reason",
+            !relevant ? "build JVM" : superseded ? "superseded snapshot" : "incomplete dump");
+      }
       info.put("role", role);
       info.put("used", used);
       info.put("complete", dump.complete);
@@ -492,6 +516,14 @@ public final class GraphBuilder {
       info.put("log", run.runDir.resolve("build.log").toString());
       info.put("dumps", runGraphs.get(i).dumps);
       info.put("tests_reported", runTests.get(i).size());
+      info.put(
+          "recording_complete",
+          runGraphs.get(i).completeDumps > 0
+              && runGraphs.get(i).incompleteDumps == 0
+              && !run.timedOut
+              && runGraphs.get(i).transformFailureCount == 0
+              && runGraphs.get(i).overflowedEdges == 0
+              && !runTests.get(i).isEmpty());
       runInfo.add(info);
     }
     Map<String, Object> stats = new LinkedHashMap<>();
@@ -504,13 +536,14 @@ public final class GraphBuilder {
     stats.put("test_status", statusCounts);
     stats.put("fixtures", fixtureIds.size());
     stats.put("unattributed_edges", edges.stream().filter(e -> e.context == 0).count());
+    stats.put("incomplete_dumps", runGraphs.stream().mapToInt(g -> g.incompleteDumps).sum());
     stats.put(
-        "incomplete_dumps",
-        runGraphs.stream()
-            .flatMap(g -> g.dumps.stream())
-            .filter(
-                d -> Boolean.TRUE.equals(d.get("used")) && !Boolean.TRUE.equals(d.get("complete")))
-            .count());
+        "runs_without_complete_dumps",
+        runGraphs.stream().filter(g -> g.completeDumps == 0).count());
+    stats.put(
+        "recording_complete",
+        !runInfo.isEmpty()
+            && runInfo.stream().allMatch(r -> Boolean.TRUE.equals(r.get("recording_complete"))));
     stats.put(
         "transform_failures", runGraphs.stream().mapToLong(g -> g.transformFailureCount).sum());
     stats.put("overflowed_edges", runGraphs.stream().mapToLong(g -> g.overflowedEdges).sum());
