@@ -53,6 +53,7 @@ public final class Agent {
     // edge counts while the tests run. Inside start, it also calls
     // Dumper.start(config). The Dumper writes the JSON dump every few seconds and
     // once more at JVM shutdown.
+    inst.addTransformer(new SuiteCompletionListener(), false);
     inst.addTransformer(
         new CallGraphTransformer(config),
         false); // This creates a CallGraphTransformer and registers it

@@ -30,6 +30,8 @@ public final class PairCallGraphRunner {
     validateInputs(pair, beforeProject, afterProject, outputDirectory, run);
 
     Files.createDirectories(outputDirectory);
+    Path diffOutput = outputDirectory.resolve("diff.json");
+    Files.deleteIfExists(diffOutput);
 
     ProjectSources beforeSources = ProjectSources.scan(beforeProject);
 
@@ -59,8 +61,6 @@ public final class PairCallGraphRunner {
     Path afterGraph = afterOutput.resolve("callgraph.json");
 
     Map<String, Object> diff = CallGraphDiffMain.buildDiff(beforeGraph, afterGraph);
-
-    Path diffOutput = outputDirectory.resolve("diff.json");
 
     Json.writePretty(diffOutput, diff);
 
