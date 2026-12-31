@@ -57,7 +57,9 @@ class FathomSootAnalyzerTest {
     assertTrue(edges.get(0).path("bytecodeOffset").isNull());
     var diff = new ObjectMapper().readTree(output.resolve("diff.json").toFile());
     assertEquals(1, diff.path("stats").path("added_edges").asInt());
-    assertEquals("demo.Main#ship([Ljava/lang/String;)V", diff.path("added_edges").get(0).path("callee").asText());
+    assertEquals(
+        "demo.Main#ship([Ljava/lang/String;)V",
+        diff.path("added_edges").get(0).path("callee").asText());
   }
 
   @Test
@@ -109,13 +111,15 @@ class FathomSootAnalyzerTest {
 
   @Test
   void comparesUniqueEdgesIgnoringCallSitePositions() throws IOException {
-    var before = List.of(
-        new FathomGraph.Edge("demo.Main#run()V", "demo.Main#old()V", 10, 2),
-        new FathomGraph.Edge("demo.Main#run()V", "demo.Main#shared()V", 11, 4),
-        new FathomGraph.Edge("demo.Main#run()V", "demo.Main#shared()V", 12, 6));
-    var after = List.of(
-        new FathomGraph.Edge("demo.Main#run()V", "demo.Main#shared()V", 20, 8),
-        new FathomGraph.Edge("demo.Main#run()V", "demo.Main#newMethod()V", 21, 10));
+    var before =
+        List.of(
+            new FathomGraph.Edge("demo.Main#run()V", "demo.Main#old()V", 10, 2),
+            new FathomGraph.Edge("demo.Main#run()V", "demo.Main#shared()V", 11, 4),
+            new FathomGraph.Edge("demo.Main#run()V", "demo.Main#shared()V", 12, 6));
+    var after =
+        List.of(
+            new FathomGraph.Edge("demo.Main#run()V", "demo.Main#shared()V", 20, 8),
+            new FathomGraph.Edge("demo.Main#run()V", "demo.Main#newMethod()V", 21, 10));
     StaticCallGraphDiff.write(root, before, after);
 
     var diff = new ObjectMapper().readTree(root.resolve("diff.json").toFile());
@@ -146,18 +150,21 @@ class FathomSootAnalyzerTest {
     Path output = Files.createDirectory(root.resolve("output"));
     writeTests(before, "oldTarget", "removedTest");
     writeTests(after, "newTarget", "addedTest");
-    var analyzer = new FathomSootAnalyzer("soot", command -> {
-      try {
-        Path scratch = scratch(command);
-        var expected = List.of("<demo.SharedTest: void shared()>");
-        assertEquals(expected, Files.readAllLines(scratch.resolve("before.entries")));
-        assertEquals(expected, Files.readAllLines(scratch.resolve("after.entries")));
-      } catch (IOException error) {
-        throw new UncheckedIOException(error);
-      }
-      stubRun(command, true);
-      return new CommandResult(command, 0, 0, "completed");
-    });
+    var analyzer =
+        new FathomSootAnalyzer(
+            "soot",
+            command -> {
+              try {
+                Path scratch = scratch(command);
+                var expected = List.of("<demo.SharedTest: void shared()>");
+                assertEquals(expected, Files.readAllLines(scratch.resolve("before.entries")));
+                assertEquals(expected, Files.readAllLines(scratch.resolve("after.entries")));
+              } catch (IOException error) {
+                throw new UncheckedIOException(error);
+              }
+              stubRun(command, true);
+              return new CommandResult(command, 0, 0, "completed");
+            });
 
     analyzer.analyze(before, after, output, StaticAnalysisOptions.TEST_ENTRY_POINTS, 17, 60);
 
@@ -166,8 +173,10 @@ class FathomSootAnalyzerTest {
     var right = mapper.readTree(output.resolve("after/entrypoints.json").toFile());
     assertEquals(left.path("entries"), right.path("entries"));
     assertEquals(1, left.path("test_roots").asInt());
-    assertEquals("<demo.SharedTest: void removedTest()>", left.path("excluded_tests").get(0).asText());
-    assertEquals("<demo.SharedTest: void addedTest()>", right.path("excluded_tests").get(0).asText());
+    assertEquals(
+        "<demo.SharedTest: void removedTest()>", left.path("excluded_tests").get(0).asText());
+    assertEquals(
+        "<demo.SharedTest: void addedTest()>", right.path("excluded_tests").get(0).asText());
   }
 
   @Test
@@ -177,11 +186,18 @@ class FathomSootAnalyzerTest {
     Path output = Files.createDirectory(root.resolve("output"));
     writeTests(before, "target", "onlyBefore", false);
     writeTests(after, "target", "onlyAfter", false);
-    var analyzer = new FathomSootAnalyzer("soot", command -> {
-      throw new AssertionError("Should not start Soot without shared tests");
-    });
-    var error = assertThrows(IOException.class, () -> analyzer.analyze(
-        before, after, output, StaticAnalysisOptions.TEST_ENTRY_POINTS, 17, 60));
+    var analyzer =
+        new FathomSootAnalyzer(
+            "soot",
+            command -> {
+              throw new AssertionError("Should not start Soot without shared tests");
+            });
+    var error =
+        assertThrows(
+            IOException.class,
+            () ->
+                analyzer.analyze(
+                    before, after, output, StaticAnalysisOptions.TEST_ENTRY_POINTS, 17, 60));
     assertTrue(error.getMessage().contains("No shared test methods"));
     assertTrue(Files.isRegularFile(output.resolve("before/entrypoints.json")));
     assertTrue(Files.isRegularFile(output.resolve("after/entrypoints.json")));
@@ -192,13 +208,14 @@ class FathomSootAnalyzerTest {
     writeTests(bundle, target, additionalTest, true);
   }
 
-  private static void writeTests(Path bundle, String target, String additionalTest,
-      boolean shared) throws IOException {
+  private static void writeTests(Path bundle, String target, String additionalTest, boolean shared)
+      throws IOException {
     var writer = new ClassWriter(0);
-    writer.visit(Opcodes.V17, Opcodes.ACC_PUBLIC, "demo/SharedTest", null, "java/lang/Object", null);
+    writer.visit(
+        Opcodes.V17, Opcodes.ACC_PUBLIC, "demo/SharedTest", null, "java/lang/Object", null);
     for (String name : shared ? List.of("shared", additionalTest) : List.of(additionalTest)) {
-      var method = writer.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC,
-          name, "()V", null, null);
+      var method =
+          writer.visitMethod(Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC, name, "()V", null, null);
       method.visitAnnotation("Lorg/junit/jupiter/api/Test;", true).visitEnd();
       method.visitCode();
       method.visitMethodInsn(Opcodes.INVOKESTATIC, "demo/Production", target, "()V", false);

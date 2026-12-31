@@ -97,7 +97,8 @@ final class StaticEndToEndTest {
     assertFalse(hasEdge(beforeGraph, CHECKOUT, SHIP), "checkout -> ship must not exist before");
     assertTrue(hasEdge(afterGraph, CHECKOUT, SHIP), "checkout -> ship must exist after");
     JsonNode diff = JSON.readTree(output.resolve("diff.json").toFile());
-    assertTrue(hasEdge(JSON.createObjectNode().set("edges", diff.path("added_edges")), CHECKOUT, SHIP));
+    assertTrue(
+        hasEdge(JSON.createObjectNode().set("edges", diff.path("added_edges")), CHECKOUT, SHIP));
   }
 
   /// Checks one side's output files and returns its normalized graph.

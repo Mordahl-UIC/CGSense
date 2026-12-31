@@ -48,24 +48,30 @@ class StaticInputTest {
   @Test
   void validatesTheCompiledTestsAndTheirOwnDependencyClasspath() throws IOException {
     writeJar(root.resolve("app.jar"), "demo/Main", Opcodes.V1_8);
-    var error = assertThrows(IOException.class,
-        () -> StaticInput.validate(root, StaticAnalysisOptions.TEST_ENTRY_POINTS, 17));
+    var error =
+        assertThrows(
+            IOException.class,
+            () -> StaticInput.validate(root, StaticAnalysisOptions.TEST_ENTRY_POINTS, 17));
     assertTrue(error.getMessage().contains("Missing compiled tests JAR"));
 
     writeJar(root.resolve("tests.jar"), "demo/MainTest", Opcodes.V17);
-    var testVersionError = assertThrows(StaticInput.UnsupportedInput.class,
-        () -> StaticInput.validate(root, StaticAnalysisOptions.TEST_ENTRY_POINTS, 11));
+    var testVersionError =
+        assertThrows(
+            StaticInput.UnsupportedInput.class,
+            () -> StaticInput.validate(root, StaticAnalysisOptions.TEST_ENTRY_POINTS, 11));
     assertTrue(testVersionError.getMessage().contains("tests.jar!demo/MainTest.class"));
 
     Path runtime = Files.createDirectory(root.resolve("dependencies"));
     writeJar(runtime.resolve("runtime.jar"), "demo/Runtime", Opcodes.V21);
     Path test = Files.createDirectory(root.resolve("test-dependencies"));
     writeJar(test.resolve("test.jar"), "demo/TestLibrary", Opcodes.V17);
-    assertDoesNotThrow(() -> StaticInput.validate(root, StaticAnalysisOptions.TEST_ENTRY_POINTS, 17));
-    assertThrows(StaticInput.UnsupportedInput.class,
-        () -> StaticInput.validate(root, "demo.Main", 17));
+    assertDoesNotThrow(
+        () -> StaticInput.validate(root, StaticAnalysisOptions.TEST_ENTRY_POINTS, 17));
+    assertThrows(
+        StaticInput.UnsupportedInput.class, () -> StaticInput.validate(root, "demo.Main", 17));
     writeJar(test.resolve("test.jar"), "demo/TestLibrary", Opcodes.V21);
-    assertThrows(StaticInput.UnsupportedInput.class,
+    assertThrows(
+        StaticInput.UnsupportedInput.class,
         () -> StaticInput.validate(root, StaticAnalysisOptions.TEST_ENTRY_POINTS, 17));
   }
 

@@ -63,8 +63,13 @@ public final class CallGraphPairCommand implements CliCommand {
   @Override
   public int run(CommandLine cl) throws Exception {
     Path outputDir = FileUtil.abs(Path.of(cl.getOptionValue("output")));
-    var staticOptions = StaticAnalysisOptions.from(cl);// contains the configuration needed for static analysis, if any
-    var staticStage = staticOptions == null ? null : new StaticAnalysisStage(staticOptions);//creates static analysis stage object
+    var staticOptions =
+        StaticAnalysisOptions.from(
+            cl); // contains the configuration needed for static analysis, if any
+    var staticStage =
+        staticOptions == null
+            ? null
+            : new StaticAnalysisStage(staticOptions); // creates static analysis stage object
     if (!Files.isRegularFile(data.pairs())) {
       System.err.println("No " + data.pairs() + "; run mine-pairs first.");
       return 1;
@@ -110,9 +115,7 @@ public final class CallGraphPairCommand implements CliCommand {
     return failed == 0 ? 0 : 1;
   }
 
-  /**
-   * Runs the static analysis on the pair and generates the call graph.
-   */
+  /** Runs the static analysis on the pair and generates the call graph. */
   private static StaticAnalysisStage.Outcome runPair(
       Repo repo, CommitPair pair, Path pairOut, RunOptions run, StaticAnalysisStage staticStage)
       throws Exception {

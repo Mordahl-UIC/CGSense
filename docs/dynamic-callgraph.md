@@ -271,6 +271,44 @@ in both revisions. For a library, provide a main harness in both inputs. Maven e
 standard `target/classes` layout. The integrated stage uses the JDK recorded for the pair. Static results
 are saved under `static/` in the pair output directory.
 
+### Analyze from shared test methods
+
+For an accepted commit pair, use `--static-test-entrypoints` in place of `--static-main-class`:
+
+```bash
+java -jar target/cgsense-0.1.0-SNAPSHOT-jar-with-dependencies.jar callgraph-pair \
+  --output outputs --static-test-entrypoints
+```
+
+Use commit pairs with unchanged tests and build files.
+CGSense identifies test methods from each revision's compiled test classes and intersects their
+full method signatures. It also selects shared test lifecycle methods, constructors and static
+initializers relevant to the selected tests. Both revisions receive the same root signatures.
+This preserves an unchanged test even when a production change affects its compiled call targets.
+
+Soot analyzes each revision with its own application classes, test classes and test classpath.
+The test bodies and their helpers participate in reachability, so Soot's CHA call graph algorithm
+resolves production dispatch. The exported graphs in test-root mode contain edges whose caller and
+callee classes both belong to `app.jar`. The main-class analysis keeps its existing behavior.
+
+Each revision's `entrypoints.json` records the actual `entries`, the `shared_tests` and
+`shared_fixtures`, the discovered roots, and the roots excluded because they are absent on the other
+side. If no common test methods are discovered, the static stage reports failure with these files
+available for inspection. Test-root analysis requires a modern CGSense Soot image (Java 11+).
+
+The default dynamic invocation runs the full suite. Static roots represent recognized compiled tests,
+including tests that may be skipped or fail at runtime. A dynamic `--tests` pattern restricts dynamic
+execution only; use the full suite for this static test-root mode when preparing comparable graphs.
+Runtime test discovery and framework-specific lifecycle behavior may also differ from static discovery.
+
+For a standalone test-root analysis, supply `app.jar` and `tests.jar` in both input directories and
+the resolved test classpath as JARs under `test-dependencies/` (falling back to `dependencies/` for
+older bundles). The inputs must come from revisions with unchanged tests. Compiled method signatures
+alone do not establish source-code equality. Invoke `static-callgraph-pair` with
+`--static-test-entrypoints`, `--before`, `--after`, `--target-java` (11 or newer), and `--output`.
+
+### Java 8 main-class demo
+
 To run the Java 8 demo separately from mining and dynamic analysis, run these commands from the
 CGSense root:
 
